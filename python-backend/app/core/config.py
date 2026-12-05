@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +29,9 @@ class Settings(BaseSettings):
     rag_default_collection_name: str = "rag_default_store"
     rag_default_dimension: int = 1536
     rag_default_top_k: int = 5
+    rag_retrieval_fusion_strategy: Literal["rrf", "score"] = "rrf"
+    rag_retrieval_rrf_k: int = Field(default=60, ge=1)
+    rag_retrieval_channel_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     rag_sse_timeout_ms: int = 300000
     rag_queue_limit_enabled: bool = False
     rag_queue_max_concurrency: int = 3

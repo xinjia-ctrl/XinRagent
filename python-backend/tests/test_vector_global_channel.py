@@ -31,7 +31,7 @@ async def test_multi_channel_engine_sorts_and_deduplicates_chunks() -> None:
         RetrievedChunk(id="same", content="重复高分", score=0.9),
         RetrievedChunk(id="top", content="高分", score=0.95),
     ]
-    engine = MultiChannelRetrievalEngine([first, second])
+    engine = MultiChannelRetrievalEngine([first, second], fusion_strategy="score")
 
     chunks = await engine.retrieve_knowledge_channels(SearchContext(query="问题", top_k=2))
 
