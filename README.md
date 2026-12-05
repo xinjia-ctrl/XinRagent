@@ -118,6 +118,10 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-real-services.ps1 -Start
 - RAG、AI、入库和 MCP 相关能力优先补测试，真实模型和真实中间件调用放在显式联调脚本中执行。
 - `resources/database/backups/` 仅用于本地备份或临时 dump，不应作为工程必需资料提交。
 
+## 与 Java 版对齐
+
+本轮差异、已落地修改、配置与后续验收见 [对齐记录](docs/ragent-alignment.md)。默认检索已启用 RRF 排名融合和通道超时隔离；停止接口按登录用户校验任务归属。
+
 ## 当前复刻状态
 
 当前 Python 版已经完成核心 API、RAG 主链路、入库 ETL、数据库迁移、Milvus / pgvector、MCP、RocketMQ 适配和后台管理接口的主要复刻。仍建议继续补强真实服务 CI、前端浏览器级 E2E、生产部署资源、MCP 协议兼容测试和长期可观测性。
