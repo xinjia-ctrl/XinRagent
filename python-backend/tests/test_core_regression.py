@@ -111,4 +111,4 @@ def test_core_backend_contract_regression() -> None:
     assert chat_events[0]["data"]["conversationId"] == "conv-10"
     assert chat_events[1]["data"]["delta"] == "pong"
     assert stop_response.json() == {"code": "0", "message": "success", "data": {"stopped": True}}
-    cancel.assert_called_once_with(chat_events[0]["data"]["taskId"])
+    cancel.assert_called_once_with(chat_events[0]["data"]["taskId"], user_id="1")

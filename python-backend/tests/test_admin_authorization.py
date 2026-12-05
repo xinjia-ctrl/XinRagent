@@ -1,13 +1,10 @@
-from collections.abc import Callable
-from typing import Any
+import re
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_current_user, require_admin_user
+from app.api.deps import get_current_user
 from app.api.v1.sample_questions import get_sample_question_service
 from app.main import create_app
 from app.models import User
@@ -39,24 +36,21 @@ def create_non_admin_client() -> TestClient:
     return TestClient(app)
 
 
-def dependency_tree_contains(dependant: Dependant, target: Callable[..., Any]) -> bool:
-    for dependency in dependant.dependencies:
-        if dependency.call is target or dependency_tree_contains(dependency, target):
-            return True
-    return False
-
-
 def test_admin_routes_depend_on_admin_guard() -> None:
-    app = create_app()
-    admin_routes = [
-        route
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.path.startswith(ADMIN_PATH_PREFIXES)
+    client = create_non_admin_client()
+    routes = [
+        (method, path)
+        for path, operations in client.app.openapi()["paths"].items()
+        if path.startswith(ADMIN_PATH_PREFIXES)
+        for method in operations
+        if method in {"get", "post", "put", "patch", "delete"}
     ]
-
-    assert admin_routes
-    for route in admin_routes:
-        assert dependency_tree_contains(route.dependant, require_admin_user), route.path
+    assert routes
+    for method, path in routes:
+        # 验证实际拒绝访问，避免依赖框架内部路由展开方式。
+        url = re.sub(r"\{[^}]+\}", "1", path)
+        response = client.request(method.upper(), url)
+        assert response.status_code == 403, (method, path, response.text)
 
 
 @pytest.mark.parametrize(

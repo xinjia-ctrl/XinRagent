@@ -1,6 +1,5 @@
 import re
 
-from fastapi.routing import APIRoute
 
 from app.main import create_app
 
@@ -85,11 +84,10 @@ EXPECTED_FRONTEND_ROUTES = {
 def test_frontend_contract_routes_are_registered() -> None:
     app = create_app()
     actual_routes = {
-        (method, _normalize_route_path(route.path))
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        for method in route.methods
-        if method not in {"HEAD", "OPTIONS"}
+        (method.upper(), _normalize_route_path(path))
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+        if method in {"get", "post", "put", "patch", "delete"}
     }
 
     missing = sorted(EXPECTED_FRONTEND_ROUTES - actual_routes)
