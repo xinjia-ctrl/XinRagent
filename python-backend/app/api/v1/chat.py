@@ -205,7 +205,7 @@ def _create_chat_stream(
             queue,
         ),
     )
-    stream_task_manager.register(task_id, task)
+    stream_task_manager.register(task_id, task, user_id=str(user.id))
     return StreamingResponse(
         _event_stream(queue),
         media_type="text/event-stream",
@@ -218,12 +218,12 @@ async def stop_chat_api(
     request: StopChatRequest | None = Body(default=None),
     task_id: str | None = Query(default=None, alias="taskId"),
     task_id_fallback: str | None = Query(default=None, alias="task_id"),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ) -> ApiResponse[StopChatResponse]:
     resolved_task_id = task_id or task_id_fallback or (request.task_id if request is not None else None)
     if not resolved_task_id:
         raise RagentException(message="taskId 不能为空", code="40001", status_code=400)
-    stopped = stream_task_manager.cancel(resolved_task_id)
+    stopped = stream_task_manager.cancel(resolved_task_id, user_id=str(user.id))
     return success(StopChatResponse(stopped=stopped))
 
 

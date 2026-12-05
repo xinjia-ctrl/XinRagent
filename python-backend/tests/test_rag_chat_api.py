@@ -160,7 +160,7 @@ def test_stop_chat_api_cancels_registered_task() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"code": "0", "message": "success", "data": {"stopped": True}}
-    cancel.assert_called_once_with("task-to-stop")
+    cancel.assert_called_once_with("task-to-stop", user_id="1")
 
 
 def test_stop_chat_api_accepts_frontend_query_task_id() -> None:
@@ -171,7 +171,7 @@ def test_stop_chat_api_accepts_frontend_query_task_id() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"code": "0", "message": "success", "data": {"stopped": True}}
-    cancel.assert_called_once_with("task-from-query")
+    cancel.assert_called_once_with("task-from-query", user_id="1")
 
 
 def test_stream_chat_api_generates_conversation_id_when_missing() -> None:
