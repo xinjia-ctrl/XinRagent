@@ -7,6 +7,8 @@ from typing import Protocol
 class ChatMessage:
     role: str
     content: str
+    tool_calls: list[dict] | None = None
+    tool_call_id: str | None = None
 
 
 @dataclass(frozen=True)

@@ -26,7 +26,7 @@ class OpenAIStyleChatClient(ChatClient):
         choice = body.get("choices", [{}])[0]
         message = choice.get("message", {})
         return ChatResponse(
-            content=message.get("content", ""),
+            content=message.get("content") or "",
             model=body.get("model", request.model),
             raw=body,
         )
@@ -68,8 +68,13 @@ class OpenAIStyleChatClient(ChatClient):
         return f"{self.target.base_url.rstrip('/')}/{self.target.chat_path.lstrip('/')}"
 
     @staticmethod
-    def _message_to_dict(message: ChatMessage) -> dict[str, str]:
-        return {"role": message.role, "content": message.content}
+    def _message_to_dict(message: ChatMessage) -> dict:
+        result = {"role": message.role, "content": message.content}
+        if message.tool_calls:
+            result["tool_calls"] = message.tool_calls
+        if message.tool_call_id:
+            result["tool_call_id"] = message.tool_call_id
+        return result
 
     @staticmethod
     def _parse_stream_line(line: str) -> ChatChunk | None:
