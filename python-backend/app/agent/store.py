@@ -1,4 +1,6 @@
 from copy import deepcopy
+from time import time
+from app.core.config import settings
 from uuid import uuid4
 
 from sqlalchemy import select, update
@@ -53,6 +55,7 @@ class AgentStore:
             state["steps"] = 0
             state["seen_calls"] = []
             state["messages"].append({"role": "user", "content": question})
+        state["run_expires_at"] = time() + settings.agent_run_timeout_seconds + 60
         # 乐观锁只占用短事务，不在模型或工具调用期间持有数据库连接。
         async with self.sessions() as session:
             result = await session.execute(update(AgentConversation).where(
@@ -75,3 +78,20 @@ class AgentStore:
                 raise conflict("会话状态已变化")
             await session.commit()
         row.status, row.revision = status, row.revision + 1
+
+    async def recover(self, user_id, conversation_id):
+        row = await self.get(user_id, conversation_id)
+        if row.status not in {"failed", "cancelled", "running"}:
+            raise conflict("此会话不需要异常恢复")
+        if row.status == "running" and time() < row.state.get("run_expires_at", float("inf")):
+            raise conflict("运行尚未过期，请先停止或等待执行超时")
+        state = deepcopy(row.state)
+        for call in state.get("pending_calls", []):
+            state["messages"].append({"role": "tool", "tool_call_id": call["id"],
+                "content": "本次运行已由用户结束，工具结果未知或未执行。不得声称成功，不得自动重试。"})
+        state["pending_calls"] = []
+        state.pop("executing_call_id", None)
+        state.pop("confirmation_id", None)
+        row.state = state
+        await self.save(row, "idle")
+        return row

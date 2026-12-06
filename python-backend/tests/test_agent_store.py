@@ -42,3 +42,16 @@ async def test_stale_writer_and_uncertain_operation_are_rejected(store):
     with pytest.raises(RagentException):
         await store.acquire('alice', row.id, question='retry')
     assert not await store.list('bob')
+
+@pytest.mark.asyncio
+async def test_recovery_never_replays_unknown_tool(store):
+    row = await store.acquire('alice', question='q')
+    with pytest.raises(RagentException):
+        await store.recover('alice', row.id)
+    row.state['pending_calls'] = [{'id':'uncertain'}]
+    await store.save(row, 'failed')
+    recovered = await store.recover('alice', row.id)
+    assert recovered.status == 'idle'
+    assert not recovered.state['pending_calls']
+    assert recovered.state['messages'][-1]['tool_call_id'] == 'uncertain'
+    assert '未知' in recovered.state['messages'][-1]['content']

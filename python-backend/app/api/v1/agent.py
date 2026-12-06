@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import StreamingResponse
+from app.agent.memory import MemoryStore
 from app.agent.runtime import AgentRuntime
 from app.agent.store import AgentStore
 from app.agent.tools import KnowledgeSearchExecutor
@@ -27,7 +28,7 @@ async def get_runtime(llm=Depends(get_llm_service), mcp=Depends(get_mcp_service)
                       retrieval=Depends(get_retrieval_engine)):
     await mcp.ensure_remote_tools_registered()
     mcp.registry.register(KnowledgeSearchExecutor(retrieval))
-    return AgentRuntime(llm, mcp.registry, AgentStore(AsyncSessionLocal))
+    return AgentRuntime(llm, mcp.registry, AgentStore(AsyncSessionLocal), memory=MemoryStore(AsyncSessionLocal))
 
 @router.get("/chat")
 async def chat(question: str = Query(min_length=1, max_length=20000),
@@ -44,7 +45,7 @@ async def confirm(request: ConfirmRequest, user=Depends(get_current_user), runti
 @router.get("/conversations/{conversation_id}")
 async def conversation(conversation_id: str, user=Depends(get_current_user)):
     row = await AgentStore(AsyncSessionLocal).get(str(user.id), conversation_id)
-    return success({"conversationId": row.id, "title": row.title, "status": row.status, "state": row.state})
+    return success({"conversationId": row.id, "title": row.title, "status": row.status, "state": {**row.state, "messages": row.state.get("archived_messages", []) + row.state.get("messages", [])}})
 
 @router.post("/stop")
 async def stop(taskId: str, user=Depends(get_current_user)):
@@ -91,3 +92,26 @@ def stream(runtime, row, approved=None):
 
 def encode(event, payload):
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+class MemoryRequest(BaseModel):
+    content: str = Field(max_length=8000)
+
+@router.get('/memory')
+async def read_memory(user=Depends(get_current_user)):
+    return success({'content': await MemoryStore(AsyncSessionLocal).get(str(user.id))})
+
+@router.put('/memory')
+async def write_memory(request: MemoryRequest, user=Depends(get_current_user)):
+    await MemoryStore(AsyncSessionLocal).put(str(user.id), request.content)
+    return success({'saved': True})
+
+class RecoveryRequest(BaseModel):
+    abandon: bool
+
+@router.post('/conversations/{conversation_id}/recover')
+async def recover(conversation_id: str, request: RecoveryRequest, user=Depends(get_current_user)):
+    from app.agent.store import conflict
+    if not request.abandon:
+        raise conflict('恢复操作必须明确结束异常运行')
+    row = await AgentStore(AsyncSessionLocal).recover(str(user.id), conversation_id)
+    return success({'conversationId': row.id, 'status': row.status})

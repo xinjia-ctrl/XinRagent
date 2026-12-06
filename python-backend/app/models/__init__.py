@@ -1,3 +1,4 @@
+from app.agent.memory import AgentUserMemory
 from app.models.agent import AgentConversation
 """SQLAlchemy ORM 模型模块。"""
 
