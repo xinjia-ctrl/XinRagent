@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     auth_audit_key_prefix: str = "ragent:auth:audit"
     auth_password_pbkdf2_iterations: int = 600000
 
+    agent_max_steps: int = Field(default=12, ge=1, le=100)
+    agent_run_timeout_seconds: float = Field(default=180, gt=0, allow_inf_nan=False)
+    agent_tool_timeout_seconds: float = Field(default=30, gt=0, allow_inf_nan=False)
+    agent_max_tool_result_chars: int = Field(default=12000, ge=100)
+    agent_max_context_chars: int = Field(default=100000, ge=1000)
+    # 由部署者配置经过审核的只读工具；远端声明不能自动绕过用户确认。
+    agent_read_only_tools: str = "weather_query,sales_query,ticket_query,knowledge_search"
+
     rag_vector_type: str = "pg"
     rag_default_collection_name: str = "rag_default_store"
     rag_default_dimension: int = 1536

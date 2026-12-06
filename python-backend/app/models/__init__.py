@@ -1,3 +1,4 @@
+from app.models.agent import AgentConversation
 """SQLAlchemy ORM 模型模块。"""
 
 from app.models.conversation import Conversation, ConversationSummary, Message, MessageFeedback

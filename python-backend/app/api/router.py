@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    agent,
     auth,
     chat,
     conversations,
@@ -39,3 +40,5 @@ api_router.include_router(query_term_mappings.router, prefix=settings.api_prefix
 api_router.include_router(sample_questions.router, prefix=settings.api_prefix)
 api_router.include_router(settings_api.router, prefix=settings.api_prefix)
 api_router.include_router(traces.router, prefix=settings.api_prefix)
+
+api_router.include_router(agent.router, prefix=settings.api_prefix)
