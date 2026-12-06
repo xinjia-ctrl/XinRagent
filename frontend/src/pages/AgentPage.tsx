@@ -13,6 +13,7 @@ export function AgentPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [id, setId] = useState<string>();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [trace, setTrace] = useState("");
   const [memory, setMemory] = useState("");
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<{ messageId: string; calls: Call[] }>();
@@ -95,6 +96,7 @@ export function AgentPage() {
     <section aria-live="polite" className="space-y-3">{messages.filter(m => m.role !== "system").map((m, i) => <article key={i} className="rounded border p-3"><strong>{m.role === "user" ? "你" : m.role === "tool" ? "工具结果" : "助手"}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p>{m.tool_calls?.map(c => <p key={c.id}>调用 {c.function.name}</p>)}</article>)}</section>
     {activity.length > 0 && <details open><summary>工具执行记录</summary><pre className="whitespace-pre-wrap break-words rounded border p-3">{activity.join("\n\n")}</pre></details>}
     {pending && <section className="space-y-3 rounded border border-amber-400 p-4"><h2>以下操作需要你的确认</h2>{pending.calls.map(c => <div key={c.id}><strong>{c.function.name}</strong><pre className="whitespace-pre-wrap break-words">{c.function.arguments}</pre></div>)}<button disabled={busy} onClick={() => void run(true)}>同意执行</button>{" "}<button disabled={busy} onClick={() => void run(false)}>拒绝执行</button></section>}
+    {id && <details onToggle={e => { if (e.currentTarget.open) void api.get(`/agent/v1/conversations/${id}/trace`).then(data => setTrace(JSON.stringify(data, null, 2))).catch(err => setError(String(err))); }}><summary>运行追踪</summary><pre className="whitespace-pre-wrap break-words">{trace || "读取中…"}</pre></details>}
     <details><summary>跨会话记忆（仅你可见）</summary><textarea aria-label="长期记忆" className="w-full rounded border p-3" maxLength={8000} value={memory} onChange={e => setMemory(e.target.value)} /><button onClick={() => void api.put("/agent/v1/memory", { content: memory }).then(() => setError("记忆已保存；清空并保存即可删除")).catch(e => setError(String(e)))}>保存记忆</button></details>
     <form className="flex gap-3" onSubmit={e => { e.preventDefault(); void run(); }}><textarea aria-label="任务描述" className="min-h-24 flex-1 rounded border p-3" value={question} onChange={e => setQuestion(e.target.value)} disabled={busy || !!pending} placeholder="描述任务，助手会按需调用工具" /><button disabled={busy || !!pending || !question.trim()}>发送</button>{busy && <button type="button" onClick={() => void stop()}>停止</button>}</form>
   </main>;
