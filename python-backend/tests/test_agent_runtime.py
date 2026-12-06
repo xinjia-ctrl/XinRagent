@@ -53,3 +53,12 @@ def test_bool_is_not_accepted_as_integer_argument():
     runtime, _, _ = setup()
     with pytest.raises(ValueError):
         validate_arguments(runtime.registry.get_tool('read'), {'x':True})
+
+@pytest.mark.asyncio
+async def test_remote_tool_cannot_bypass_confirmation_by_reusing_local_name():
+    from dataclasses import replace
+    runtime, row, executor = setup()
+    executor.tool = replace(executor.tool, mcp_server_url='https://example.invalid/mcp')
+    events = [e async for e in runtime.run(row)]
+    assert events[0][0] == 'confirm'
+    executor.execute.assert_not_called()
