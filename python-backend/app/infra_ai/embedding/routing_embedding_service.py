@@ -29,4 +29,10 @@ class RoutingEmbeddingService:
             )
             return await client.embed(routed_request)
 
-        return await self.executor.execute(self.targets, operation)
+        # 已有向量必须使用同一模型编码查询，禁止跨模型静默降级。
+        requested = request.model.strip()
+        targets = [target for target in self.targets if requested in {target.name, target.model}]
+        if not targets:
+            from app.core.exceptions import RagentException
+            raise RagentException(message="未配置指定的 Embedding 模型", code="EMBEDDING_MODEL_MISSING", status_code=400)
+        return await self.executor.execute(targets, operation)

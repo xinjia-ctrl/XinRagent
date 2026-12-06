@@ -4,6 +4,9 @@ from app.infra_ai.model_target import ModelTarget
 
 def default_chat_targets() -> list[ModelTarget]:
     return [
+        ModelTarget(name="deepseek-flash", base_url=settings.ai_deepseek_url,
+                    api_key=settings.ai_deepseek_api_key, model="deepseek-flash",
+                    priority=4, provider="deepseek", chat_path="/v1/chat/completions"),
         ModelTarget(
             name="glm-4.7",
             base_url=settings.ai_siliconflow_url,
@@ -44,6 +47,10 @@ def default_chat_targets() -> list[ModelTarget]:
 
 def default_embedding_targets() -> list[ModelTarget]:
     return [
+        ModelTarget(name="qwen-emb-bailian", base_url=settings.ai_bailian_url,
+                    api_key=settings.ai_bailian_api_key, model="text-embedding-v4",
+                    priority=3, provider="bailian", embedding_path="/compatible-mode/v1/embeddings",
+                    extra_body={"dimensions": settings.rag_default_dimension}),
         ModelTarget(
             name="qwen-emb-8b",
             base_url=settings.ai_siliconflow_url,
