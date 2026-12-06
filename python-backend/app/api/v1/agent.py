@@ -11,6 +11,9 @@ from app.api.deps import get_current_user
 from app.api.v1.chat import get_llm_service, get_mcp_service, get_retrieval_engine
 from app.core.responses import success
 from app.db.session import AsyncSessionLocal
+from app.rag.stream import StreamTaskManager
+
+agent_tasks = StreamTaskManager()
 
 router = APIRouter(prefix="/agent/v1", tags=["agent"])
 
@@ -43,13 +46,47 @@ async def conversation(conversation_id: str, user=Depends(get_current_user)):
     row = await AgentStore(AsyncSessionLocal).get(str(user.id), conversation_id)
     return success({"conversationId": row.id, "title": row.title, "status": row.status, "state": row.state})
 
-# 直接由响应迭代器执行，断线取消由 ASGI 传递，不创建脱离请求的后台任务。
+@router.post("/stop")
+async def stop(taskId: str, user=Depends(get_current_user)):
+    return success({"stopped": agent_tasks.cancel(taskId, user_id=str(user.id))})
+
+@router.get("/conversations")
+async def conversations(user=Depends(get_current_user)):
+    rows = await AgentStore(AsyncSessionLocal).list(str(user.id))
+    return success([{"conversationId": r.id, "title": r.title, "status": r.status} for r in rows])
+
 def stream(runtime, row, approved=None):
     async def events():
         task_id = uuid4().hex
-        yield encode("meta", {"conversationId": row.id, "taskId": task_id})
-        async for event, payload in runtime.run(row, approved):
-            yield encode(event, {**payload, "conversationId": row.id, "taskId": task_id})
+        queue = asyncio.Queue(maxsize=64)
+        async def produce():
+            try:
+                async for item in runtime.run(row, approved):
+                    await queue.put(item)
+            except asyncio.CancelledError:
+                # 取消时清空未发送内容，避免客户端断线后收尾阻塞。
+                while not queue.empty():
+                    queue.get_nowait()
+                await queue.put(("cancel", {}))
+                await queue.put(("done", {}))
+            except Exception:
+                await queue.put(("message", {"type": "error", "delta": "运行状态保存失败"}))
+                await queue.put(("done", {}))
+            finally:
+                await queue.put(None)
+        task = asyncio.create_task(produce())
+        agent_tasks.register(task_id, task, user_id=row.user_id)
+        try:
+            # 确保生产任务已启动，meta 发出后立即停止也会执行取消清理。
+            await asyncio.sleep(0)
+            yield encode("meta", {"conversationId": row.id, "taskId": task_id})
+            while (item := await queue.get()) is not None:
+                event, payload = item
+                yield encode(event, {**payload, "conversationId": row.id, "taskId": task_id})
+        finally:
+            if not task.done():
+                agent_tasks.cancel(task_id, user_id=row.user_id)
+            await asyncio.shield(asyncio.gather(task, return_exceptions=True))
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 def encode(event, payload):
