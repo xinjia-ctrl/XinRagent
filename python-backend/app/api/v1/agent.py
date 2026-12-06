@@ -4,6 +4,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import StreamingResponse
+from app.agent.skills import SkillLoadExecutor
+from app.core.config import settings
 from app.agent.memory import MemoryStore
 from app.agent.runtime import AgentRuntime
 from app.agent.store import AgentStore
@@ -28,6 +30,7 @@ async def get_runtime(llm=Depends(get_llm_service), mcp=Depends(get_mcp_service)
                       retrieval=Depends(get_retrieval_engine)):
     await mcp.ensure_remote_tools_registered()
     mcp.registry.register(KnowledgeSearchExecutor(retrieval))
+    mcp.registry.register(SkillLoadExecutor(settings.agent_skills_dir))
     return AgentRuntime(llm, mcp.registry, AgentStore(AsyncSessionLocal), memory=MemoryStore(AsyncSessionLocal))
 
 @router.get("/chat")
@@ -115,3 +118,17 @@ async def recover(conversation_id: str, request: RecoveryRequest, user=Depends(g
         raise conflict('恢复操作必须明确结束异常运行')
     row = await AgentStore(AsyncSessionLocal).recover(str(user.id), conversation_id)
     return success({'conversationId': row.id, 'status': row.status})
+
+@router.get('/conversations/{conversation_id}/trace')
+async def trace(conversation_id: str, user=Depends(get_current_user)):
+    row = await AgentStore(AsyncSessionLocal).get(str(user.id), conversation_id)
+    return success({'status': row.status, 'steps': row.state.get('steps', 0),
+                    'events': row.state.get('trace', [])})
+
+@router.get('/dashboard')
+async def dashboard(user=Depends(get_current_user)):
+    rows = await AgentStore(AsyncSessionLocal).list(str(user.id))
+    counts = {}
+    for row in rows:
+        counts[row.status] = counts.get(row.status, 0) + 1
+    return success({'conversationCount': len(rows), 'statuses': counts, 'limit': 100})

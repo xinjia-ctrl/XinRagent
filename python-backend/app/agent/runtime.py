@@ -1,6 +1,7 @@
 import asyncio
 import json
 from uuid import uuid4
+from time import time, perf_counter
 
 from app.agent.memory import compact
 from app.agent.tools import tool_schema, validate_arguments
@@ -19,6 +20,18 @@ class AgentRuntime:
         self.memory = memory
 
     async def run(self, row, approved=None):
+        run_id, started = uuid4().hex, perf_counter()
+        async for event, payload in self._run(row, approved):
+            record = {"runId": run_id, "event": event, "time": time(),
+                      "elapsedMs": round((perf_counter() - started) * 1000),
+                      "toolName": payload.get("toolName"), "status": payload.get("status"),
+                      "type": payload.get("type")}
+            row.state.setdefault("trace", []).append(record)
+            row.state["trace"] = row.state["trace"][-500:]
+            await self.store.save(row, getattr(row, "status", "running"))
+            yield event, payload
+
+    async def _run(self, row, approved=None):
         state = row.state
         try:
             async with asyncio.timeout(self.config.agent_run_timeout_seconds):

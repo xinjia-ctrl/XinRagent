@@ -25,13 +25,17 @@ class Settings(BaseSettings):
     auth_audit_key_prefix: str = "ragent:auth:audit"
     auth_password_pbkdf2_iterations: int = 600000
 
+    agent_skills_dir: str = "skills"
+    rag_web_api_key: str = Field(default="", repr=False)
+    rag_graph_url: str = ""
+    rag_graph_api_key: str = Field(default="", repr=False)
     agent_max_steps: int = Field(default=12, ge=1, le=100)
     agent_run_timeout_seconds: float = Field(default=180, gt=0, allow_inf_nan=False)
     agent_tool_timeout_seconds: float = Field(default=30, gt=0, allow_inf_nan=False)
     agent_max_tool_result_chars: int = Field(default=12000, ge=100)
     agent_max_context_chars: int = Field(default=100000, ge=1000)
     # 由部署者配置经过审核的只读工具；远端声明不能自动绕过用户确认。
-    agent_read_only_tools: str = "weather_query,sales_query,ticket_query,knowledge_search"
+    agent_read_only_tools: str = "weather_query,sales_query,ticket_query,knowledge_search,skill_load"
 
     rag_vector_type: str = "pg"
     rag_default_collection_name: str = "rag_default_store"
@@ -78,6 +82,9 @@ class Settings(BaseSettings):
     milvus_metric_type: str = "COSINE"
 
     ingestion_storage_dir: str = "storage/uploads"
+
+    ai_deepseek_url: str = "https://api.deepseek.com"
+    ai_deepseek_api_key: str = Field(default="", repr=False)
 
     ai_bailian_url: str = "https://dashscope.aliyuncs.com"
     ai_bailian_api_key: str = Field(default="", repr=False)
