@@ -14,7 +14,8 @@ from app.common.ids import generate_id
 from app.core.config import settings
 from app.core.exceptions import RagentException
 from app.core.responses import ApiResponse, success
-from app.db.session import get_db_session
+from app.db.session import get_db_session, AsyncSessionLocal
+from app.rag.retrieve.channels.keyword_channel import KeywordSearchChannel
 from app.infra_ai.chat import RoutingLLMService
 from app.infra_ai.config import default_chat_targets, default_embedding_targets, default_rerank_targets
 from app.infra_ai.embedding import RoutingEmbeddingService
@@ -68,6 +69,7 @@ def get_retrieval_engine(
             [
                 IntentDirectedSearchChannel(vector_store),
                 VectorGlobalSearchChannel(vector_store),
+                KeywordSearchChannel(AsyncSessionLocal),
             ],
             fusion_strategy=settings.rag_retrieval_fusion_strategy,
             rrf_k=settings.rag_retrieval_rrf_k,
