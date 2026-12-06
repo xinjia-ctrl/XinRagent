@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import { LoginPage } from "@/pages/LoginPage";
+import { AgentPage } from "@/pages/AgentPage";
 import { ChatPage } from "@/pages/ChatPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { AdminLayout } from "@/pages/admin/AdminLayout";
@@ -57,6 +58,7 @@ function HomeRedirect() {
 }
 
 export const router = createBrowserRouter([
+  { path: "/agent", element: <RequireAuth><AgentPage /></RequireAuth> },
   {
     path: "/",
     element: <HomeRedirect />

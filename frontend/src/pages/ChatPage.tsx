@@ -81,6 +81,7 @@ export function ChatPage() {
   return (
     <MainLayout>
       <div className="flex h-full flex-col bg-white">
+        <a className="px-6 py-2 text-blue-600" href="/agent">切换到 Agent 助手</a>
         <div className="flex-1 min-h-0">
           <MessageList
             messages={messages}
